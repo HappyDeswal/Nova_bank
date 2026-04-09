@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NexaBank — Loan Eligibility Check</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:#0d2b5e; --navy-dark:#091e44; --navy-mid:#1a3f7a;
+      --gold:#c8960c; --gold-lt:#e8b830;
+      --white:#ffffff; --offwhite:#f5f7fa;
+      --gray-lt:#eef1f6; --gray:#d0d7e3; --gray-mid:#8a96aa;
+      --text:#1c2b45; --text-soft:#4d5d73;
+      --green:#1a7a4a; --green-bg:#eaf6ef;
+      --red:#b91c1c; --red-bg:#fef2f2;
+      --radius:6px;
+    }
+    html { font-size: 15px; scroll-behavior: smooth; }
+    body { font-family:'Source Sans 3',sans-serif; background:var(--offwhite); color:var(--text); min-height:100vh; }
+
+    .topbar { background:var(--navy-dark); color:rgba(255,255,255,.6); font-size:.75rem; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+    .topbar-inner { max-width:1140px; margin:0 auto; padding:0 24px; display:flex; justify-content:space-between; align-items:center; }
+    .topbar a { color:rgba(255,255,255,.55); text-decoration:none; margin-left:18px; }
+    .topbar a:hover { color:var(--gold-lt); }
+
+    header { background:var(--navy); box-shadow:0 2px 16px rgba(0,0,0,.25); position:sticky; top:0; z-index:100; }
+    .header-inner { max-width:1140px; margin:0 auto; padding:0 24px; display:flex; align-items:center; justify-content:space-between; height:68px; }
+    .logo-area { display:flex; align-items:center; gap:12px; }
+    .logo-icon { width:38px; height:38px; background:var(--gold); border-radius:4px; display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; color:var(--navy-dark); }
+    .logo-text { font-family:'Playfair Display',serif; font-size:1.25rem; font-weight:700; color:#fff; }
+    .logo-text span { color:var(--gold-lt); }
+    nav { display:flex; gap:4px; }
+    nav a { color:rgba(255,255,255,.75); text-decoration:none; font-size:.88rem; font-weight:500; padding:8px 14px; border-radius:var(--radius); transition:all .18s; }
+    nav a:hover { background:rgba(255,255,255,.1); color:#fff; }
+    nav a.active { color:var(--gold-lt); }
+    .header-cta { background:var(--gold); color:var(--navy-dark); font-weight:600; font-size:.85rem; padding:9px 20px; border-radius:var(--radius); text-decoration:none; }
+    .header-cta:hover { background:var(--gold-lt); }
+
+    .hero-banner { background:linear-gradient(100deg,var(--navy-dark) 0%,var(--navy-mid) 60%,#1e5299 100%); padding:52px 24px 56px; position:relative; overflow:hidden; }
+    .hero-banner::before { content:''; position:absolute; inset:0; background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E"); }
+    .hero-inner { max-width:1140px; margin:0 auto; position:relative; display:flex; align-items:center; justify-content:space-between; gap:40px; }
+    .hero-text { max-width:540px; }
+    .hero-eyebrow { display:inline-block; background:rgba(200,150,12,.15); border:1px solid rgba(200,150,12,.35); color:var(--gold-lt); font-size:.75rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; padding:4px 14px; border-radius:99px; margin-bottom:16px; }
+    .hero-text h1 { font-family:'Playfair Display',serif; font-size:clamp(1.7rem,3vw,2.5rem); font-weight:700; color:#fff; line-height:1.22; margin-bottom:14px; }
+    .hero-text p { color:rgba(255,255,255,.65); font-size:.95rem; line-height:1.7; }
+    .hero-stats { display:flex; gap:28px; margin-top:28px; }
+    .hero-stat .num { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:700; color:var(--gold-lt); display:block; }
+    .hero-stat .lbl { font-size:.72rem; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:.06em; }
+    .hero-badge-group { display:flex; flex-direction:column; gap:12px; flex-shrink:0; }
+    .trust-badge { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:12px 18px; color:rgba(255,255,255,.8); font-size:.8rem; display:flex; align-items:center; gap:10px; min-width:200px; }
+    @media (max-width:860px) { .main-wrap { grid-template-columns:1fr; } .hero-badge-group { display:none; } }
+
+    .breadcrumb-bar { background:var(--white); border-bottom:1px solid var(--gray); }
+    .breadcrumb-inner { max-width:1140px; margin:0 auto; padding:10px 24px; font-size:.8rem; color:var(--gray-mid); display:flex; align-items:center; gap:6px; }
+    .breadcrumb-inner a { color:var(--navy); text-decoration:none; }
+
+    .main-wrap { max-width:1140px; margin:0 auto; padding:36px 24px 60px; display:grid; grid-template-columns:1fr 300px; gap:28px; align-items:start; }
+
+    .form-card { background:var(--white); border:1px solid var(--gray); border-radius:8px; box-shadow:0 2px 12px rgba(13,43,94,.10); }
+    .form-card-header { padding:20px 28px 18px; border-bottom:2px solid var(--navy); display:flex; align-items:center; justify-content:space-between; }
+    .form-card-header h2 { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:700; color:var(--navy); }
+    .step-indicator { display:flex; gap:6px; align-items:center; }
+    .step-dot { width:8px; height:8px; border-radius:50%; background:var(--gray); }
+    .step-dot.active { background:var(--navy); }
+    .step-dot.done { background:var(--gold); }
+    .form-body { padding:28px; }
+
+    .sec-head { display:flex; align-items:center; gap:10px; margin-bottom:20px; padding-bottom:10px; border-bottom:1px solid var(--gray-lt); }
+    .sec-num { width:26px; height:26px; background:var(--navy); color:#fff; border-radius:50%; font-size:.78rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .sec-title { font-size:.95rem; font-weight:600; color:var(--navy); }
+    .sec-sub { margin-left:auto; font-size:.75rem; color:var(--gray-mid); }
+    .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px 24px; margin-bottom:28px; }
+    @media (max-width:580px) { .field-grid { grid-template-columns:1fr; } }
+    .field-grid .span2 { grid-column:1/-1; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    label { font-size:.78rem; font-weight:600; color:var(--text-soft); letter-spacing:.02em; text-transform:uppercase; }
+    label .req { color:var(--red); margin-left:2px; }
+    input, select { font-family:'Source Sans 3',sans-serif; font-size:.93rem; color:var(--text); background:var(--white); border:1px solid var(--gray); border-radius:var(--radius); padding:10px 13px; outline:none; transition:border-color .18s,box-shadow .18s; appearance:none; -webkit-appearance:none; width:100%; }
+    input::placeholder { color:#b0b8c8; }
+    input:focus, select:focus { border-color:var(--navy); box-shadow:0 0 0 3px rgba(13,43,94,.10); }
+    .sel-wrap { position:relative; }
+    .sel-wrap::after { content:''; position:absolute; right:12px; top:50%; transform:translateY(-50%); width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid var(--gray-mid); pointer-events:none; }
+    .sel-wrap select { padding-right:32px; }
+    .slider-field { display:flex; flex-direction:column; gap:6px; }
+    .slider-top { display:flex; justify-content:space-between; align-items:baseline; }
+    .slider-val { font-size:.9rem; font-weight:600; color:var(--navy); }
+    input[type=range] { padding:0; height:5px; background:var(--gray); border:none; border-radius:99px; accent-color:var(--navy); cursor:pointer; box-shadow:none; }
+    .slider-range-labels { display:flex; justify-content:space-between; font-size:.7rem; color:var(--gray-mid); margin-top:2px; }
+    .divider { height:1px; background:var(--gray-lt); margin:4px 0 28px; }
+
+    .action-bar { border-top:1px solid var(--gray-lt); padding:20px 28px; display:flex; align-items:center; gap:14px; background:var(--offwhite); border-radius:0 0 8px 8px; flex-wrap:wrap; }
+    .btn-primary { background:var(--navy); color:#fff; border:none; font-family:'Source Sans 3',sans-serif; font-size:.9rem; font-weight:600; padding:12px 30px; border-radius:var(--radius); cursor:pointer; transition:background .18s,transform .1s; display:flex; align-items:center; gap:10px; }
+    .btn-primary:hover { background:var(--navy-mid); }
+    .btn-primary:active { transform:scale(.98); }
+    .btn-secondary { background:transparent; color:var(--navy); border:1px solid var(--navy); font-family:'Source Sans 3',sans-serif; font-size:.9rem; font-weight:600; padding:11px 22px; border-radius:var(--radius); cursor:pointer; transition:all .18s; }
+    .btn-secondary:hover { background:var(--gray-lt); }
+    .disclaimer-text { font-size:.72rem; color:var(--gray-mid); margin-left:auto; max-width:220px; line-height:1.4; }
+    .spinner { display:none; width:16px; height:16px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
+    .loading .spinner { display:block; }
+    .loading .btn-label { display:none; }
+
+    /* API status badge */
+    #api-status { font-size:.75rem; padding:4px 12px; border-radius:99px; display:inline-flex; align-items:center; gap:6px; }
+    #api-status.online  { background:#eaf6ef; color:var(--green); border:1px solid #a7d7b8; }
+    #api-status.offline { background:var(--red-bg); color:var(--red); border:1px solid #fca5a5; }
+    #api-status .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+
+    /* RESULT */
+    #result-section { display:none; margin:24px 28px 0; border-radius:6px; overflow:hidden; border:1px solid; animation:slideDown .4s ease; }
+    #result-section.show { display:block; }
+    #result-section.approved { border-color:#a7d7b8; }
+    #result-section.rejected { border-color:#f5b8b8; }
+    .result-banner { padding:18px 22px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    .approved .result-banner { background:var(--green-bg); }
+    .rejected .result-banner { background:var(--red-bg); }
+    .result-icon { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+    .approved .result-icon { background:#d1f0dc; }
+    .rejected .result-icon { background:#fdd9d9; }
+    .result-headline { font-family:'Playfair Display',serif; font-size:1.15rem; font-weight:700; }
+    .approved .result-headline { color:var(--green); }
+    .rejected .result-headline { color:var(--red); }
+    .result-desc { font-size:.85rem; color:var(--text-soft); margin-top:3px; line-height:1.5; max-width:400px; }
+    .result-conf { margin-left:auto; text-align:right; flex-shrink:0; }
+    .conf-pct { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:700; }
+    .approved .conf-pct { color:var(--green); }
+    .rejected .conf-pct { color:var(--red); }
+    .conf-sub { font-size:.72rem; color:var(--gray-mid); }
+    .result-metrics { padding:16px 22px; background:var(--white); display:grid; grid-template-columns:repeat(4,1fr); gap:1px; border-top:1px solid var(--gray-lt); }
+    .metric { padding:12px 10px; text-align:center; }
+    .metric-val { font-weight:700; font-size:1rem; color:var(--navy); display:block; }
+    .metric-lbl { font-size:.7rem; color:var(--gray-mid); text-transform:uppercase; letter-spacing:.04em; margin-top:3px; display:block; }
+    .metric+.metric { border-left:1px solid var(--gray-lt); }
+    .result-model-tag { padding:8px 22px 14px; background:var(--white); font-size:.75rem; color:var(--gray-mid); border-top:1px solid var(--gray-lt); display:flex; align-items:center; gap:6px; }
+    .model-badge { background:rgba(13,43,94,.07); color:var(--navy); padding:2px 10px; border-radius:99px; font-weight:600; }
+    .result-factors { padding:14px 22px 18px; background:var(--white); border-top:1px solid var(--gray-lt); }
+    .factors-title { font-size:.78rem; font-weight:700; color:var(--text-soft); text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px; }
+    .factors-list { display:flex; flex-wrap:wrap; gap:8px; }
+    .factor-pill { font-size:.78rem; font-weight:500; padding:5px 12px; border-radius:4px; border:1px solid; }
+    .factor-pill.ok   { color:#1a7a4a; background:#eaf6ef; border-color:#a7d7b8; }
+    .factor-pill.warn { color:#92400e; background:#fffbeb; border-color:#fcd34d; }
+    .factor-pill.bad  { color:#b91c1c; background:#fef2f2; border-color:#fca5a5; }
+    .conf-bar-wrap { padding:0 22px 18px; background:var(--white); }
+    .conf-bar-head { display:flex; justify-content:space-between; font-size:.75rem; color:var(--gray-mid); margin-bottom:6px; }
+    .conf-bar-track { height:7px; background:var(--gray-lt); border-radius:99px; overflow:hidden; }
+    .conf-bar-fill { height:100%; border-radius:99px; transition:width 1s cubic-bezier(.4,0,.2,1); }
+    .approved .conf-bar-fill { background:linear-gradient(to right,#1a7a4a,#22c55e); }
+    .rejected  .conf-bar-fill { background:linear-gradient(to right,#b91c1c,#f87171); }
+
+    /* Error box */
+    .error-box { margin:16px 28px; background:var(--red-bg); border:1px solid #fca5a5; border-radius:6px; padding:14px 18px; font-size:.85rem; color:var(--red); display:none; }
+    .error-box.show { display:block; }
+
+    /* SIDEBAR */
+    .sidebar { display:flex; flex-direction:column; gap:18px; }
+    .sidebar-card { background:var(--white); border:1px solid var(--gray); border-radius:8px; box-shadow:0 2px 12px rgba(13,43,94,.10); overflow:hidden; }
+    .sidebar-card-head { background:var(--navy); padding:12px 18px; font-family:'Playfair Display',serif; font-size:.95rem; font-weight:700; color:#fff; }
+    .sidebar-card-body { padding:16px 18px; }
+    .rate-row { display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--gray-lt); font-size:.85rem; }
+    .rate-row:last-child { border-bottom:none; }
+    .rate-row .name { color:var(--text-soft); }
+    .rate-row .val  { font-weight:600; color:var(--navy); }
+    .check-list { display:flex; flex-direction:column; gap:9px; }
+    .check-item { display:flex; align-items:flex-start; gap:8px; font-size:.83rem; color:var(--text-soft); line-height:1.4; }
+    .check-item .ci { color:var(--navy); font-size:.9rem; flex-shrink:0; margin-top:1px; }
+    .help-box { background:rgba(13,43,94,.04); border-left:3px solid var(--navy); padding:12px 14px; font-size:.82rem; color:var(--text-soft); line-height:1.55; border-radius:0 4px 4px 0; }
+    .help-box strong { color:var(--navy); }
+
+    footer { background:var(--navy-dark); border-top:3px solid var(--gold); }
+    .footer-inner { max-width:1140px; margin:0 auto; padding:36px 24px 24px; display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:32px; }
+    @media (max-width:700px) { .footer-inner { grid-template-columns:1fr 1fr; } }
+    .footer-brand p { margin-top:10px; font-size:.8rem; color:rgba(255,255,255,.45); line-height:1.6; max-width:220px; }
+    .footer-col h4 { color:var(--gold-lt); font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; margin-bottom:12px; }
+    .footer-col a { display:block; color:rgba(255,255,255,.5); text-decoration:none; font-size:.82rem; margin-bottom:7px; }
+    .footer-col a:hover { color:#fff; }
+    .footer-bottom { max-width:1140px; margin:0 auto; padding:16px 24px; border-top:1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.73rem; color:rgba(255,255,255,.35); }
+    .footer-bottom a { color:rgba(255,255,255,.4); text-decoration:none; margin-left:16px; }
+
+    @keyframes slideDown { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <span>📞 1800-NEXABANK &nbsp;|&nbsp; Mon–Sat 9AM–6PM IST</span>
+    <div><a href="#">Internet Banking</a><a href="#">Mobile App</a><a href="#">Branch Locator</a></div>
+  </div>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div class="logo-area">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nexa<span>Bank</span></div>
+    </div>
+    <nav>
+      <a href="#">Accounts</a>
+      <a href="#" class="active">Loans</a>
+      <a href="#">Cards</a>
+      <a href="#">Investments</a>
+      <a href="#">Insurance</a>
+    </nav>
+    <a href="#" class="header-cta">Login / Apply</a>
+  </div>
+</header>
+
+<div class="hero-banner">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <div class="hero-eyebrow">AI-Powered Loan Eligibility Check</div>
+      <h1>Know Your Approval Odds<br>Before You Apply</h1>
+      <p>Our machine learning model — trained on 50,000 real loan records — gives you an instant, accurate eligibility result. Zero impact on your CIBIL score.</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><span class="num">₹50Cr+</span><span class="lbl">Disbursed</span></div>
+        <div class="hero-stat"><span class="num">2.4L+</span><span class="lbl">Customers</span></div>
+        <div class="hero-stat"><span class="num">8.5%</span><span class="lbl">Starting Rate</span></div>
+        <div class="hero-stat"><span class="num">48 Hrs</span><span class="lbl">Disbursal</span></div>
+      </div>
+    </div>
+    <div class="hero-badge-group">
+      <div class="trust-badge"><span>🏛️</span> RBI Regulated &amp; Licensed</div>
+      <div class="trust-badge"><span>🔒</span> 256-bit SSL Encrypted</div>
+      <div class="trust-badge"><span>✅</span> Zero Impact on CIBIL</div>
+      <div class="trust-badge"><span>🤖</span> ML Model — 50K Training Rows</div>
+    </div>
+  </div>
+</div>
+
+<div class="breadcrumb-bar">
+  <div class="breadcrumb-inner">
+    <a href="#">Home</a> <span>›</span> <a href="#">Loans</a> <span>›</span> <span>Eligibility Checker</span>
+    &nbsp;&nbsp;
+    <span id="api-status" class="offline"><span class="dot"></span> <span id="api-status-text">Checking ML model...</span></span>
+  </div>
+</div>
+
+<div class="main-wrap">
+  <div>
+    <div class="form-card">
+      <div class="form-card-header">
+        <h2>Loan Eligibility Application</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:.78rem;color:var(--gray-mid)">Step 2 of 3</span>
+          <div class="step-indicator">
+            <div class="step-dot done"></div><div class="step-dot active"></div><div class="step-dot"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-body">
+        <!-- SECTION 1 -->
+        <div class="sec-head"><div class="sec-num">1</div><div class="sec-title">Personal Details</div><div class="sec-sub">Fields marked * are mandatory</div></div>
+        <div class="field-grid">
+          <div class="field"><label>Full Name <span class="req">*</span></label><input type="text" id="fullname" placeholder="As per PAN / Aadhaar"/></div>
+          <div class="field"><label>Date of Birth <span class="req">*</span></label><input type="date" id="dob"/></div>
+          <div class="field">
+            <label>Gender <span class="req">*</span></label>
+            <div class="sel-wrap"><select id="gender"><option value="">— Select —</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+          </div>
+          <div class="field">
+            <label>Marital Status <span class="req">*</span></label>
+            <div class="sel-wrap"><select id="marital"><option value="">— Select —</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select></div>
+          </div>
+          <div class="field"><label>PAN Number</label><input type="text" id="pan" placeholder="ABCDE1234F" maxlength="10" style="text-transform:uppercase"/></div>
+          <div class="field"><label>Mobile Number</label><input type="tel" id="mobile" placeholder="+91 XXXXX XXXXX" maxlength="14"/></div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- SECTION 2 -->
+        <div class="sec-head"><div class="sec-num">2</div><div class="sec-title">Employment &amp; Income</div></div>
+        <div class="field-grid">
+          <div class="field">
+            <label>Employment Type <span class="req">*</span></label>
+            <div class="sel-wrap">
+              <select id="employment">
+                <option value="">— Select —</option>
+                <option value="Govt_Salaried">Salaried — Government</option>
+                <option value="Pvt_Salaried">Salaried — Private Sector</option>
+                <option value="Self_Employed">Self-Employed Professional</option>
+                <option value="Business_Owner">Business Owner / Proprietor</option>
+                <option value="Freelancer">Freelancer / Consultant</option>
+                <option value="Retired">Retired / Pensioner</option>
+                <option value="Unemployed">Unemployed / Homemaker</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>Years in Current Job <span class="req">*</span></label><input type="number" id="yearsEmployed" placeholder="e.g. 4" min="0" max="40"/></div>
+          <div class="field span2">
+            <div class="slider-field">
+              <div class="slider-top"><label>Annual Income (₹) <span class="req">*</span></label><span class="slider-val" id="incomeLabel">₹4,00,000</span></div>
+              <input type="range" id="income" min="100000" max="3000000" step="25000" value="400000" oninput="document.getElementById('incomeLabel').textContent='₹'+Number(this.value).toLocaleString('en-IN')"/>
+              <div class="slider-range-labels"><span>₹1,00,000</span><span>₹30,00,000</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Education <span class="req">*</span></label>
+            <div class="sel-wrap">
+              <select id="education">
+                <option value="">— Select —</option>
+                <option value="Below_10th">Below 10th</option>
+                <option value="HSC">10th / 12th Pass</option>
+                <option value="Graduate">Graduate</option>
+                <option value="Post_Graduate">Post Graduate</option>
+                <option value="Doctorate">Doctorate / PhD</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>Dependents</label><div class="sel-wrap"><select id="dependents"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4 or more</option></select></div></div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- SECTION 3 -->
+        <div class="sec-head"><div class="sec-num">3</div><div class="sec-title">Loan Requirement</div></div>
+        <div class="field-grid">
+          <div class="field">
+            <label>Loan Purpose <span class="req">*</span></label>
+            <div class="sel-wrap">
+              <select id="loanType">
+                <option value="">— Select —</option>
+                <option value="Home">Home Loan</option>
+                <option value="Vehicle">Vehicle / Auto Loan</option>
+                <option value="Education">Education Loan</option>
+                <option value="Business">Business Loan</option>
+                <option value="Personal">Personal Loan</option>
+                <option value="Medical">Medical Emergency Loan</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Own Property? <span class="req">*</span></label>
+            <div class="sel-wrap"><select id="property"><option value="">— Select —</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
+          </div>
+          <div class="field span2">
+            <div class="slider-field">
+              <div class="slider-top"><label>Loan Amount (₹) <span class="req">*</span></label><span class="slider-val" id="loanLabel">₹5,00,000</span></div>
+              <input type="range" id="loanAmount" min="50000" max="10000000" step="50000" value="500000" oninput="document.getElementById('loanLabel').textContent='₹'+Number(this.value).toLocaleString('en-IN')"/>
+              <div class="slider-range-labels"><span>₹50,000</span><span>₹1 Crore</span></div>
+            </div>
+          </div>
+          <div class="field span2">
+            <div class="slider-field">
+              <div class="slider-top"><label>Tenure <span class="req">*</span></label><span class="slider-val" id="tenureLabel">36 Months</span></div>
+              <input type="range" id="tenure" min="6" max="360" step="6" value="36" oninput="updateTenure(this.value)"/>
+              <div class="slider-range-labels"><span>6 Months</span><span>360 Months</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- SECTION 4 -->
+        <div class="sec-head"><div class="sec-num">4</div><div class="sec-title">Credit Profile</div></div>
+        <div class="field-grid">
+          <div class="field span2">
+            <div class="slider-field">
+              <div class="slider-top"><label>CIBIL Score <span class="req">*</span></label><span class="slider-val" id="creditLabel" style="color:#047857">680 — Good</span></div>
+              <input type="range" id="creditScore" min="300" max="900" step="5" value="680" oninput="updateCredit(this.value)"/>
+              <div class="slider-range-labels"><span style="color:var(--red)">300 Poor</span><span style="color:#92400e">550 Fair</span><span style="color:#047857">750+ Excellent</span></div>
+            </div>
+          </div>
+          <div class="field"><label>Active Loans</label><input type="number" id="existingLoans" placeholder="0" min="0" max="20" value="0"/></div>
+          <div class="field"><label>Existing EMI / Month (₹)</label><input type="number" id="existingEmi" placeholder="e.g. 8000" min="0" value="0"/></div>
+        </div>
+
+        <!-- Error box -->
+        <div class="error-box" id="error-box"></div>
+
+        <!-- RESULT appears here -->
+        <div id="result-section">
+          <div class="result-banner">
+            <div class="result-icon" id="res-icon"></div>
+            <div>
+              <div class="result-headline" id="res-title"></div>
+              <div class="result-desc" id="res-desc"></div>
+            </div>
+            <div class="result-conf"><div class="conf-pct" id="res-pct">—</div><div class="conf-sub">Model Confidence</div></div>
+          </div>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar-head"><span>APPROVAL PROBABILITY</span><span id="res-prob">—</span></div>
+            <div class="conf-bar-track"><div class="conf-bar-fill" id="conf-fill" style="width:0%"></div></div>
+          </div>
+          <div class="result-metrics" id="res-metrics"></div>
+          <div class="result-model-tag">Prediction by ML model: <span class="model-badge" id="res-model-name">—</span> &nbsp;·&nbsp; Trained on 50,000 loan records</div>
+          <div class="result-factors">
+            <div class="factors-title">Key Assessment Factors</div>
+            <div class="factors-list" id="res-factors"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-primary" id="submitBtn" onclick="runPrediction()">
+          <span class="spinner"></span>
+          <span class="btn-label">Check My Eligibility</span>
+        </button>
+        <button class="btn-secondary" onclick="resetForm()">Clear</button>
+        <div class="disclaimer-text">Indicative result only. Final approval subject to verification &amp; bank credit policy.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-card">
+      <div class="sidebar-card-head">📊 Current Loan Rates</div>
+      <div class="sidebar-card-body">
+        <div class="rate-row"><span class="name">Home Loan</span><span class="val">8.50% p.a.</span></div>
+        <div class="rate-row"><span class="name">Personal Loan</span><span class="val">10.75% p.a.</span></div>
+        <div class="rate-row"><span class="name">Vehicle Loan</span><span class="val">9.20% p.a.</span></div>
+        <div class="rate-row"><span class="name">Education Loan</span><span class="val">9.00% p.a.</span></div>
+        <div class="rate-row"><span class="name">Business Loan</span><span class="val">11.50% p.a.</span></div>
+      </div>
+    </div>
+    <div class="sidebar-card">
+      <div class="sidebar-card-head">✅ Basic Eligibility</div>
+      <div class="sidebar-card-body">
+        <div class="check-list">
+          <div class="check-item"><span class="ci">▸</span>Age 21–65 years</div>
+          <div class="check-item"><span class="ci">▸</span>Min. ₹15,000/month income (salaried)</div>
+          <div class="check-item"><span class="ci">▸</span>CIBIL score 650+ preferred</div>
+          <div class="check-item"><span class="ci">▸</span>Min. 1 year of employment</div>
+          <div class="check-item"><span class="ci">▸</span>Valid PAN &amp; Aadhaar (KYC)</div>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-card">
+      <div class="sidebar-card-head">📄 Documents Required</div>
+      <div class="sidebar-card-body">
+        <div class="check-list">
+          <div class="check-item"><span class="ci">▸</span>PAN Card &amp; Aadhaar Card</div>
+          <div class="check-item"><span class="ci">▸</span>Last 3 months salary slips</div>
+          <div class="check-item"><span class="ci">▸</span>6 months bank statement</div>
+          <div class="check-item"><span class="ci">▸</span>Form 16 / ITR (last 2 years)</div>
+          <div class="check-item"><span class="ci">▸</span>Property documents (if applicable)</div>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-card">
+      <div class="sidebar-card-head">💬 Need Help?</div>
+      <div class="sidebar-card-body">
+        <div class="help-box"><strong>Free Loan Consultation</strong><br>Call <strong>1800-NEXABANK</strong> (toll-free) or request a callback below.</div>
+        <button style="width:100%;margin-top:12px;padding:10px;background:var(--navy);color:#fff;border:none;border-radius:var(--radius);font-family:'Source Sans 3',sans-serif;font-weight:600;font-size:.88rem;cursor:pointer;">📞 Request a Callback</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:#fff">Nexa<span style="color:var(--gold-lt)">Bank</span></div>
+      <p>A trusted banking partner for over 25 years. RBI licensed scheduled commercial bank.</p>
+    </div>
+    <div class="footer-col"><h4>Loans</h4><a href="#">Home Loan</a><a href="#">Personal Loan</a><a href="#">Business Loan</a><a href="#">Education Loan</a></div>
+    <div class="footer-col"><h4>Services</h4><a href="#">Internet Banking</a><a href="#">Mobile Banking</a><a href="#">Forex Services</a><a href="#">NRI Banking</a></div>
+    <div class="footer-col"><h4>Company</h4><a href="#">About NexaBank</a><a href="#">Investor Relations</a><a href="#">Careers</a><a href="#">Grievance</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 NexaBank Ltd. All rights reserved.</span>
+    <span><a href="#">Privacy Policy</a><a href="#">Terms of Use</a><a href="#">Cookie Policy</a></span>
+  </div>
+</footer>
+
+<script>
+  // ── Flask API URL ─────────────────────────────────────────
+  // Change this if you run Flask on a different port
+  const API_URL = "http://localhost:8000/predict";
+  const HEALTH_URL = "http://localhost:8000/health";
+
+  // ── Check API connection on load ─────────────────────────
+  async function checkAPIStatus() {
+    const el = document.getElementById("api-status");
+    const txt = document.getElementById("api-status-text");
+    try {
+      const res = await fetch(HEALTH_URL, { signal: AbortSignal.timeout(3000) });
+      if (res.ok) {
+        const data = await res.json();
+        el.className = "online";
+        txt.textContent = "ML Model Online — " + data.model;
+      } else {
+        throw new Error("bad response");
+      }
+    } catch {
+      el.className = "offline";
+      txt.textContent = "ML Model Offline — run app.py";
+    }
+  }
+  checkAPIStatus();
+
+  // ── Helper functions ─────────────────────────────────────
+  function updateCredit(v) {
+    v = parseInt(v);
+    const lbl = document.getElementById("creditLabel");
+    const tag = v>=750?"Excellent":v>=700?"Very Good":v>=650?"Good":v>=550?"Fair":"Poor";
+    const col = v>=750?"#1a7a4a":v>=700?"#047857":v>=650?"#047857":v>=550?"#92400e":"#b91c1c";
+    lbl.textContent = v + " — " + tag;
+    lbl.style.color = col;
+  }
+
+  function updateTenure(v) {
+    v = parseInt(v);
+    const yrs = Math.floor(v/12), mos = v%12;
+    let str = v + " Months";
+    if (yrs > 0) str += " (" + yrs + (mos > 0 ? " Yrs " + mos + " Mo" : " Years") + ")";
+    document.getElementById("tenureLabel").textContent = str;
+  }
+
+  function getAge(dobStr) {
+    if (!dobStr) return 0;
+    const dob = new Date(dobStr), today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    if (today < new Date(today.getFullYear(), dob.getMonth(), dob.getDate())) age--;
+    return age;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("error-box");
+    el.textContent = "⚠ " + msg;
+    el.classList.add("show");
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function hideError() {
+    document.getElementById("error-box").classList.remove("show");
+  }
+
+  // ── Derive factor labels from response ───────────────────
+  function buildFactors(d) {
+    const good = [], warn = [], bad = [];
+    const c = d.credit_score || 680;
+    const dti = d.dti;
+    const lti = d.lti;
+    if (c>=750) good.push("Excellent CIBIL Score ("+c+")");
+    else if (c>=700) good.push("Very Good CIBIL ("+c+")");
+    else if (c>=650) warn.push("Adequate CIBIL ("+c+")");
+    else bad.push("Low CIBIL Score ("+c+")");
+    if (dti<0.30) good.push("Healthy DTI Ratio ("+(dti*100).toFixed(0)+"%)");
+    else if (dti<0.45) warn.push("Moderate DTI ("+(dti*100).toFixed(0)+"%)");
+    else bad.push("High DTI Ratio ("+(dti*100).toFixed(0)+"%)");
+    if (lti<=2) good.push("Conservative Loan-to-Income");
+    else if (lti<=4) warn.push("Moderate Loan-to-Income ("+lti.toFixed(1)+"x)");
+    else bad.push("High Loan-to-Income ("+lti.toFixed(1)+"x)");
+    return { good, warn, bad };
+  }
+
+  // ── Main prediction function ──────────────────────────────
+  async function runPrediction() {
+    const btn = document.getElementById("submitBtn");
+    hideError();
+
+    // Collect values
+    const age          = getAge(document.getElementById("dob").value);
+    const gender       = document.getElementById("gender").value;
+    const marital      = document.getElementById("marital").value;
+    const employment   = document.getElementById("employment").value;
+    const yearsEmp     = parseFloat(document.getElementById("yearsEmployed").value) || 0;
+    const income       = parseInt(document.getElementById("income").value);
+    const education    = document.getElementById("education").value;
+    const loanType     = document.getElementById("loanType").value;
+    const property     = document.getElementById("property").value;
+    const loanAmount   = parseInt(document.getElementById("loanAmount").value);
+    const tenure       = parseInt(document.getElementById("tenure").value);
+    const credit       = parseInt(document.getElementById("creditScore").value);
+    const existing     = parseInt(document.getElementById("existingLoans").value) || 0;
+    const existingEmi  = parseFloat(document.getElementById("existingEmi").value) || 0;
+    const dependents   = parseInt(document.getElementById("dependents").value) || 0;
+
+    // Validate
+    if (!gender || !marital || !employment || !education || !loanType || !property) {
+      showError("Please complete all required (*) fields before checking eligibility."); return;
+    }
+    const dob = document.getElementById("dob").value;
+    if (!dob) { showError("Please enter your date of birth."); return; }
+    if (age < 21 || age > 70) { showError("Age must be between 21 and 70 years."); return; }
+
+    // Build payload — field names must match what the Colab training script used
+    const payload = {
+      Age:                  age,
+      Gender:               gender,
+      Marital_Status:       marital,
+      Dependents:           dependents,
+      Education:            education,
+      Employment_Status:    employment,
+      Annual_Income:        income,
+      Years_Employed:       yearsEmp,
+      Loan_Amount:          loanAmount,
+      Loan_Tenure_Months:   tenure,
+      Loan_Purpose:         loanType,
+      Credit_Score:         credit,
+      Existing_Loans:       existing,
+      Existing_EMI_Monthly: existingEmi,
+      Property_Owned:       property,
+    };
+
+    // Loading state
+    btn.classList.add("loading");
+    const rs = document.getElementById("result-section");
+    rs.className = ""; rs.style.display = "none";
+    document.getElementById("conf-fill").style.width = "0%";
+
+    try {
+      const response = await fetch(API_URL, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || "Server returned " + response.status);
+      }
+
+      const data = await response.json();
+      btn.classList.remove("loading");
+
+      // ── Populate result card ──────────────────────────────
+      const approved   = data.approved;
+      const confPct    = Math.round(data.confidence * 100);
+      const probPct    = Math.round(data.probability * 100);
+      const riskScore  = data.risk_score;
+
+      rs.className = "show " + (approved ? "approved" : "rejected");
+      document.getElementById("res-icon").textContent   = approved ? "✅" : "❌";
+      document.getElementById("res-title").textContent  = approved
+        ? "Eligible — Loan Likely to be Approved"
+        : "Currently Not Eligible for This Loan";
+      document.getElementById("res-desc").textContent   = approved
+        ? "Your profile meets NexaBank's lending criteria. You may proceed with a formal application or speak with an advisor to discuss next steps."
+        : "Our model has identified risk factors in your profile. Improving your CIBIL score, reducing EMI burden, or adjusting loan amount may improve your eligibility.";
+      document.getElementById("res-pct").textContent    = confPct + "%";
+      document.getElementById("res-prob").textContent   = probPct + "%";
+      document.getElementById("res-model-name").textContent = data.model || "ML Model";
+
+      setTimeout(() => {
+        document.getElementById("conf-fill").style.width = confPct + "%";
+      }, 60);
+
+      const emiStr = Math.round(data.emi).toLocaleString("en-IN");
+      document.getElementById("res-metrics").innerHTML = `
+        <div class="metric"><span class="metric-val">${riskScore}/100</span><span class="metric-lbl">Risk Score</span></div>
+        <div class="metric"><span class="metric-val">₹${emiStr}</span><span class="metric-lbl">Est. EMI/Mo</span></div>
+        <div class="metric"><span class="metric-val">${data.lti.toFixed(2)}x</span><span class="metric-lbl">Loan-to-Income</span></div>
+        <div class="metric"><span class="metric-val">${(data.dti*100).toFixed(1)}%</span><span class="metric-lbl">DTI Ratio</span></div>`;
+
+      // Factor pills
+      payload.credit_score = credit; payload.dti = data.dti; payload.lti = data.lti;
+      const { good, warn, bad } = buildFactors(payload);
+      document.getElementById("res-factors").innerHTML = [
+        ...good.map(f => `<span class="factor-pill ok">✓ ${f}</span>`),
+        ...warn.map(f => `<span class="factor-pill warn">⚠ ${f}</span>`),
+        ...bad.map(f  => `<span class="factor-pill bad">✕ ${f}</span>`),
+      ].join("");
+
+      rs.style.display = "block";
+      rs.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      checkAPIStatus(); // refresh API status indicator
+
+    } catch (err) {
+      btn.classList.remove("loading");
+      if (err.message.includes("Failed to fetch") || err.message.includes("NetworkError")) {
+        showError("Cannot reach the ML model server. Make sure app.py is running on localhost:8000.");
+      } else {
+        showError("Prediction failed: " + err.message);
+      }
+    }
+  }
+
+  function resetForm() {
+    ["fullname","dob","mobile","pan","yearsEmployed","existingLoans","existingEmi"]
+      .forEach(id => { const e=document.getElementById(id); if(e) e.value=""; });
+    ["gender","marital","employment","education","loanType","property"]
+      .forEach(id => { const e=document.getElementById(id); if(e) e.selectedIndex=0; });
+    document.getElementById("dependents").selectedIndex=0;
+    document.getElementById("income").value=400000;
+    document.getElementById("incomeLabel").textContent="₹4,00,000";
+    document.getElementById("loanAmount").value=500000;
+    document.getElementById("loanLabel").textContent="₹5,00,000";
+    document.getElementById("tenure").value=36;
+    document.getElementById("tenureLabel").textContent="36 Months";
+    document.getElementById("creditScore").value=680;
+    updateCredit(680);
+    const rs=document.getElementById("result-section");
+    rs.className=""; rs.style.display="none";
+    document.getElementById("conf-fill").style.width="0%";
+    hideError();
+  }
+</script>
+</body>
+</html>
